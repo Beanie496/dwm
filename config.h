@@ -91,6 +91,7 @@ static const Key keys[] = {
 	{ MODKEY,                 XK_equal,                  setgaps,         {.i = +1 } },
 	{ MODKEY|ShiftMask,       XK_equal,                  setgaps,         {.i = 0  } },
 	{ MODKEY,                 XK_Tab,                    view,            {0} },
+	{ MODKEY,                 XK_q,                      spawn,           SHCMD("qbittorrent") },
 	{ MODKEY|ShiftMask,       XK_q,                      quit,            {0} },
 	{ MODKEY,                 XK_t,                      setlayout,       {.v = &layouts[0]} },
 	{ MODKEY|ShiftMask,       XK_t,                      spawn,           SHCMD("thunderbird") },
