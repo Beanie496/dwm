@@ -120,6 +120,8 @@ static const Key keys[] = {
 	{ MODKEY,                 XK_z,                      spawn,           SHCMD("zathura") },
 	{ MODKEY|ShiftMask,       XK_c,                      killclient,      {0} },
 	{ MODKEY,                 XK_b,                      togglebar,       {0} },
+	{ MODKEY,                 XK_n,                      spawn,           SHCMD("nerd-dictation soft") },
+	{ MODKEY|ShiftMask,       XK_n,                      spawn,           SHCMD("nerd-dictation hard") },
 	{ MODKEY,                 XK_m,                      setlayout,       {.v = &layouts[2]} },
 	{ MODKEY,                 XK_comma,                  focusmon,        {.i = -1 } },
 	{ MODKEY|ShiftMask,       XK_comma,                  tagmon,          {.i = -1 } },
