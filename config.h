@@ -34,8 +34,12 @@ static const Rule rules[] = {
 	 *	WM_CLASS(STRING) = instance, class
 	 *	WM_NAME(STRING) = title
 	 */
-	/* class        instance  title  tags mask  isfloating  monitor  borderpx */
-	{ "tf_linux64", NULL,     NULL,  0,         False,      -1,      0},
+	/* class         instance  title  tags mask  isfloating  monitor  borderpx */
+	{ "tf_linux64",  NULL,     NULL,  0,         False,      -1,      0 },
+	{ "obsidian",    NULL,     NULL,  1 << 0,    False,      -1,      -1 },
+	{ "qBittorrent", NULL,     NULL,  1 << 6,    False,      -1,      -1 },
+	{ "thunderbird", NULL,     NULL,  1 << 7,    False,      -1,      -1 },
+	{ "Spotify",     NULL,     NULL,  1 << 8,    False,      -1,      -1 },
 };
 
 /* layout(s) */
