@@ -90,7 +90,7 @@ static const Key keys[] = {
 	{ ShiftMask,              XF86XK_MonBrightnessUp,    spawn,           SHCMD("$HOME/coding/scripts/dwm_brightness 1%+") },
 	{      0,                 XK_Print,                  spawn,           SHCMD("flameshot full") },
 	{ ControlMask,            XK_Print,                  spawn,           SHCMD("flameshot gui") },
-	{ MODKEY,                 XK_0,                      tag,             {.ui = ~0 } },
+	{ MODKEY,                 XK_0,                      view,            {.ui = ~0 } },
 	{ MODKEY,                 XK_minus,                  setgaps,         {.i = -1 } },
 	{ MODKEY,                 XK_equal,                  setgaps,         {.i = +1 } },
 	{ MODKEY|ShiftMask,       XK_equal,                  setgaps,         {.i = 0  } },
