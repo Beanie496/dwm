@@ -1685,6 +1685,27 @@ spawn(const Arg *arg)
 
 	if (arg->v == dmenucmd)
 		dmenumon[0] = '0' + selmon->num;
+	else {
+		unsigned int occ = 0;
+		unsigned int tagset = selmon->tagset[selmon->seltags];
+		Arg ct, t;
+
+		for(Client *c = selmon->clients; c; c=c->next)
+			occ |= c->tags == TAGMASK ? 0 : c->tags;
+		/* get earliest tag in tagset */
+		ct.ui = tagset & -tagset;
+		t = ct;
+
+		while (t.ui & occ) {
+			unsigned int newt = ((t.ui << 1) & TAGMASK) | (t.ui >> (LENGTH(tags) - 1));
+			occ ^= t.ui;
+			t.ui = newt;
+		}
+
+		if (t.ui != ct.ui)
+			view(&t);
+	}
+
 	if (fork() == 0) {
 		if (dpy)
 			close(ConnectionNumber(dpy));
