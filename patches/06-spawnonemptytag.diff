@@ -1,79 +1,44 @@
-From 6ecf97475394209f12607684b384023318a185af Mon Sep 17 00:00:00 2001
+From f944f440791746eaaaab41664d1231d9ce45e4d5 Mon Sep 17 00:00:00 2001
 From: Jaye Shovelton <Beanie.github@proton.me>
-Date: Sun, 29 Nov 2026 05:01:44 +0000
+Date: Sun, 29 Nov 2026 17:28:58 +0000
 Subject: [PATCH] Switch to the closest empty tag upon spawning a command
 
 ---
- config.def.h |  4 ++--
- dwm.c        | 26 ++++++++++++++++++++++++++
- 2 files changed, 28 insertions(+), 2 deletions(-)
+ dwm.c | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
 
-diff --git a/config.def.h b/config.def.h
-index 81c3fc0..9022fe0 100644
---- a/config.def.h
-+++ b/config.def.h
-@@ -64,7 +64,7 @@ static const char *termcmd[]  = { "st", NULL };
- static const Key keys[] = {
- 	/* modifier                     key        function        argument */
- 	{ MODKEY,                       XK_p,      spawn,          {.v = dmenucmd } },
--	{ MODKEY|ShiftMask,             XK_Return, spawn,          {.v = termcmd } },
-+	{ MODKEY|ShiftMask,             XK_Return, spawnwindow,    {.v = termcmd } },
- 	{ MODKEY,                       XK_b,      togglebar,      {0} },
- 	{ MODKEY,                       XK_j,      focusstack,     {.i = +1 } },
- 	{ MODKEY,                       XK_k,      focusstack,     {.i = -1 } },
-@@ -105,7 +105,7 @@ static const Button buttons[] = {
- 	{ ClkLtSymbol,          0,              Button1,        setlayout,      {0} },
- 	{ ClkLtSymbol,          0,              Button3,        setlayout,      {.v = &layouts[2]} },
- 	{ ClkWinTitle,          0,              Button2,        zoom,           {0} },
--	{ ClkStatusText,        0,              Button2,        spawn,          {.v = termcmd } },
-+	{ ClkStatusText,        0,              Button2,        spawnwindow,    {.v = termcmd } },
- 	{ ClkClientWin,         MODKEY,         Button1,        movemouse,      {0} },
- 	{ ClkClientWin,         MODKEY,         Button2,        togglefloating, {0} },
- 	{ ClkClientWin,         MODKEY,         Button3,        resizemouse,    {0} },
 diff --git a/dwm.c b/dwm.c
-index 53b393e..30996fc 100644
+index 53b393e..2e4787e 100644
 --- a/dwm.c
 +++ b/dwm.c
-@@ -205,6 +205,7 @@ static void setup(void);
- static void seturgent(Client *c, int urg);
- static void showhide(Client *c);
- static void spawn(const Arg *arg);
-+static void spawnwindow(const Arg *arg);
- static void tag(const Arg *arg);
- static void tagmon(const Arg *arg);
- static void tile(Monitor *m);
-@@ -1666,6 +1667,31 @@ spawn(const Arg *arg)
- 	}
- }
- 
-+void
-+spawnwindow(const Arg *arg)
-+{
-+	unsigned int occ = 0;
-+	unsigned int tagset = selmon->tagset[selmon->seltags];
-+	Arg ct, t;
+@@ -307,6 +307,27 @@ applyrules(Client *c)
+ 		XFree(ch.res_class);
+ 	if (ch.res_name)
+ 		XFree(ch.res_name);
 +
-+	for(Client *c = selmon->clients; c; c=c->next)
-+		occ |= c->tags == TAGMASK ? 0 : c->tags;
-+	/* get earliest tag in tagset */
-+	ct.ui = tagset & -tagset;
-+	t = ct;
-+
-+	while (t.ui & occ) {
-+		unsigned int newt = ((t.ui << 1) & TAGMASK) | (t.ui >> (LENGTH(tags) - 1));
-+		occ ^= t.ui;
-+		t.ui = newt;
++	if (!c->isfloating) {
++		/* switch to an empty tag */
++		unsigned int occ = 0;
++		unsigned int tagset = c->mon->tagset[c->mon->seltags];
++		Arg ctag, tag;
++		for(Client *ec = c->mon->clients; ec; ec = ec->next)
++			occ |= ec->tags == TAGMASK || ec->isfloating ? 0 : ec->tags;
++		ctag.ui = tagset & -tagset; /* get earliest tag in tagset */
++		tag = ctag;
++		while (tag.ui & occ) {
++			unsigned int newtag = ((tag.ui << 1) & TAGMASK) | (tag.ui >> (LENGTH(tags) - 1));
++			occ ^= tag.ui;
++			tag.ui = newtag;
++		}
++		if (tag.ui != ctag.ui)
++			/* NOTE: this uses selmon instead of c->mon, but it's assumed they're
++			   the same */
++			view(&tag);
 +	}
 +
-+	if (t.ui != ct.ui)
-+			view(&t);
-+
-+	spawn(arg);
-+}
-+
- void
- tag(const Arg *arg)
- {
+ 	c->tags = c->tags & TAGMASK ? c->tags & TAGMASK : c->mon->tagset[c->mon->seltags];
+ }
+ 
 -- 
 2.56.1
 

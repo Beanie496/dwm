@@ -208,7 +208,6 @@ static void setup(void);
 static void seturgent(Client *c, int urg);
 static void showhide(Client *c);
 static void spawn(const Arg *arg);
-static void spawnwindow(const Arg *arg);
 static void tag(const Arg *arg);
 static void tagmon(const Arg *arg);
 static void tile(Monitor *m);
@@ -317,6 +316,27 @@ applyrules(Client *c)
 		XFree(ch.res_class);
 	if (ch.res_name)
 		XFree(ch.res_name);
+
+	if (!c->isfloating) {
+		/* switch to an empty tag */
+		unsigned int occ = 0;
+		unsigned int tagset = c->mon->tagset[c->mon->seltags];
+		Arg ctag, tag;
+		for(Client *ec = c->mon->clients; ec; ec = ec->next)
+			occ |= ec->tags == TAGMASK || ec->isfloating ? 0 : ec->tags;
+		ctag.ui = tagset & -tagset; /* get earliest tag in tagset */
+		tag = ctag;
+		while (tag.ui & occ) {
+			unsigned int newtag = ((tag.ui << 1) & TAGMASK) | (tag.ui >> (LENGTH(tags) - 1));
+			occ ^= tag.ui;
+			tag.ui = newtag;
+		}
+		if (tag.ui != ctag.ui)
+			/* NOTE: this uses selmon instead of c->mon, but it's assumed they're
+			   the same */
+			view(&tag);
+	}
+
 	c->tags = c->tags & TAGMASK ? c->tags & TAGMASK : c->mon->tagset[c->mon->seltags];
 }
 
@@ -1699,31 +1719,6 @@ spawn(const Arg *arg)
 		execvp(((char **)arg->v)[0], (char **)arg->v);
 		die("dwm: execvp '%s' failed:", ((char **)arg->v)[0]);
 	}
-}
-
-void
-spawnwindow(const Arg *arg)
-{
-	unsigned int occ = 0;
-	unsigned int tagset = selmon->tagset[selmon->seltags];
-	Arg ct, t;
-
-	for(Client *c = selmon->clients; c; c=c->next)
-		occ |= c->tags == TAGMASK ? 0 : c->tags;
-	/* get earliest tag in tagset */
-	ct.ui = tagset & -tagset;
-	t = ct;
-
-	while (t.ui & occ) {
-		unsigned int newt = ((t.ui << 1) & TAGMASK) | (t.ui >> (LENGTH(tags) - 1));
-		occ ^= t.ui;
-		t.ui = newt;
-	}
-
-	if (t.ui != ct.ui)
-			view(&t);
-
-	spawn(arg);
 }
 
 void
