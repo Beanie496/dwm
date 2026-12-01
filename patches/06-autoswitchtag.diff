@@ -1,0 +1,69 @@
+From a66e52442439ad833f60e0782ce41498afb106bf Mon Sep 17 00:00:00 2001
+From: Jaye Shovelton <Beanie.github@proton.me>
+Date: Tue, 1 Dec 2026 05:52:47 +0000
+Subject: [PATCH] Auto-switch to/from empty tags when spawning/destroying
+ windows.
+
+---
+ dwm.c | 38 ++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 38 insertions(+)
+
+diff --git a/dwm.c b/dwm.c
+index 53b393e..ad17416 100644
+--- a/dwm.c
++++ b/dwm.c
+@@ -307,6 +307,25 @@ applyrules(Client *c)
+ 		XFree(ch.res_class);
+ 	if (ch.res_name)
+ 		XFree(ch.res_name);
++
++	/* switch to the next empty tag */
++	if (!c->isfloating) {
++		unsigned int occ = 0;
++		unsigned int tagset = c->mon->tagset[c->mon->seltags];
++		Arg ctag, tag;
++		for(Client *ec = c->mon->clients; ec; ec = ec->next)
++			occ |= ec->tags == TAGMASK || ec->isfloating ? 0 : ec->tags;
++		ctag.ui = tagset & -tagset; /* get earliest tag in tagset */
++		tag = ctag;
++		while (tag.ui & occ) {
++			unsigned int newtag = ((tag.ui << 1) & TAGMASK) | (tag.ui >> (LENGTH(tags) - 1));
++			occ ^= tag.ui;
++			tag.ui = newtag;
++		}
++		if (tag.ui != ctag.ui)
++			view(&tag);
++	}
++
+ 	c->tags = c->tags & TAGMASK ? c->tags & TAGMASK : c->mon->tagset[c->mon->seltags];
+ }
+ 
+@@ -1798,6 +1817,25 @@ unmanage(Client *c, int destroyed)
+ 	free(c);
+ 	focus(NULL);
+ 	updateclientlist();
++
++	/* switch to the previous full tag */
++	unsigned int occ = 0;
++	unsigned int empty;
++	unsigned int tagset = selmon->tagset[selmon->seltags];
++	Arg ctag, tag;
++	for(c = selmon->clients; c; c = c->next)
++		occ |= c->tags == TAGMASK || c->isfloating ? 0 : c->tags;
++	empty = ~occ;
++	ctag.ui = tagset & -tagset; /* get earliest tag in tagset */
++	tag = ctag;
++	while (tag.ui & empty) {
++		unsigned int newtag = (tag.ui >> 1) | ((tag.ui << (LENGTH(tags) - 1)) & TAGMASK);
++		empty ^= tag.ui;
++		tag.ui = newtag;
++	}
++	if (tag.ui != ctag.ui)
++		view(&tag);
++
+ 	arrange(m);
+ }
+ 
+-- 
+2.56.1
+

@@ -319,10 +319,8 @@ applyrules(Client *c)
 	if (ch.res_name)
 		XFree(ch.res_name);
 
-	/* switch to an empty tag, unless c already has a tag rule, in which case
-	 * we're already on that tag and mustn't switch
-	 */
-	if (!c->tags && !c->isfloating) {
+	/* switch to the next empty tag */
+	if (!c->isfloating) {
 		unsigned int occ = 0;
 		unsigned int tagset = c->mon->tagset[c->mon->seltags];
 		Arg ctag, tag;
@@ -336,8 +334,6 @@ applyrules(Client *c)
 			tag.ui = newtag;
 		}
 		if (tag.ui != ctag.ui)
-			/* NOTE: this uses selmon instead of c->mon, but it's assumed they're
-			   the same */
 			view(&tag);
 	}
 
@@ -1920,8 +1916,6 @@ unmanage(Client *c, int destroyed)
 		tag.ui = newtag;
 	}
 	if (tag.ui != ctag.ui)
-		/* NOTE: this uses selmon instead of c->mon, but it's assumed they're
-		   the same */
 		view(&tag);
 
 	arrange(m);
