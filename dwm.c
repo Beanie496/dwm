@@ -1903,6 +1903,27 @@ unmanage(Client *c, int destroyed)
 	free(c);
 	focus(NULL);
 	updateclientlist();
+
+	/* switch to the previous full tag */
+	unsigned int occ = 0;
+	unsigned int empty;
+	unsigned int tagset = selmon->tagset[selmon->seltags];
+	Arg ctag, tag;
+	for(c = selmon->clients; c; c = c->next)
+		occ |= c->tags == TAGMASK || c->isfloating ? 0 : c->tags;
+	empty = ~occ;
+	ctag.ui = tagset & -tagset; /* get earliest tag in tagset */
+	tag = ctag;
+	while (tag.ui & empty) {
+		unsigned int newtag = (tag.ui >> 1) | ((tag.ui << (LENGTH(tags) - 1)) & TAGMASK);
+		empty ^= tag.ui;
+		tag.ui = newtag;
+	}
+	if (tag.ui != ctag.ui)
+		/* NOTE: this uses selmon instead of c->mon, but it's assumed they're
+		   the same */
+		view(&tag);
+
 	arrange(m);
 }
 
