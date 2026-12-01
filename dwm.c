@@ -136,7 +136,6 @@ typedef struct {
 	const char *class;
 	const char *instance;
 	const char *title;
-	const char *command;
 	unsigned int tags;
 	int isfloating;
 	int monitor;
@@ -196,6 +195,7 @@ static void resize(Client *c, int x, int y, int w, int h, int interact);
 static void resizeclient(Client *c, int x, int y, int w, int h);
 static void resizemouse(const Arg *arg);
 static void restack(Monitor *m);
+static int rulematches(const Rule *r, const char *name, const char *class, const char *instance);
 static void run(void);
 static void scan(void);
 static int sendevent(Client *c, Atom proto);
@@ -301,10 +301,7 @@ applyrules(Client *c)
 
 	for (i = 0; i < LENGTH(rules); i++) {
 		r = &rules[i];
-		if ((!r->title || strstr(c->name, r->title))
-		&& (!r->class || strstr(class, r->class))
-		&& (!r->instance || strstr(instance, r->instance)))
-		{
+		if (rulematches(r, c->name, class, instance)) {
 			c->isfloating = r->isfloating;
 			c->tags |= r->tags;
 			if (r->bw != -1)
@@ -319,8 +316,10 @@ applyrules(Client *c)
 	if (ch.res_name)
 		XFree(ch.res_name);
 
-	/* switch to the next empty tag */
-	if (!c->isfloating) {
+	/* switch to an empty tag, unless c already has a tag rule, in which case
+	 * we're already on that tag and mustn't switch
+	 */
+	if (!c->tags && !c->isfloating) {
 		unsigned int occ = 0;
 		unsigned int tagset = c->mon->tagset[c->mon->seltags];
 		Arg ctag, tag;
@@ -556,9 +555,7 @@ clientexists(const Rule *r)
 		XGetClassHint(dpy, c->win, &ch);
 		class    = ch.res_class ? ch.res_class : broken;
 		instance = ch.res_name  ? ch.res_name  : broken;
-		if ((!r->title || strstr(c->name, r->title))
-			&& (!r->class || strstr(class, r->class))
-			&& (!r->instance || strstr(instance, r->instance)))
+		if (rulematches(r, c->name, class, instance))
 			return 1;
 	}
 
@@ -1438,6 +1435,14 @@ restack(Monitor *m)
 	while (XCheckMaskEvent(dpy, EnterWindowMask, &ev));
 }
 
+int
+rulematches(const Rule *r, const char *name, const char *class, const char *instance)
+{
+	return (!r->title || strcasestr(name, r->title))
+	    && (!r->class || strcasestr(class, r->class))
+	    && (!r->instance || strcasestr(instance, r->instance));
+}
+
 void
 run(void)
 {
@@ -1723,18 +1728,18 @@ spawn(const Arg *arg)
 	struct sigaction sa;
 	char **strarr = (char **)arg->v;
 
-	/* slightly hacky: if spawning a program via `SHCMD`, check if the name
-	 * matches any of the rules. If it does, check if the tag is specified.  If
-	 * it is, switch to that tag. This can't happen more cleanly anywhere else,
-	 * since this has to happen even if no window is spawned, and `spawn`
-	 * itself doesn't have information about the spawned window
+	/* slightly hacky: if spawning a program via `SHCMD`, check if any of the
+	 * rules are matched. If they are, check if the tag is specified.  If it
+	 * is, switch to that tag. This can't happen more cleanly or anywhere else,
+	 * since this has to happen even if no window is spawned, and we have no
+	 * way of already knowing if the window exists
 	 */
 	if (!strcmp(strarr[0], "/bin/sh")) {
 		char *progname = strarr[2];
 
 		for (int i = 0; i < LENGTH(rules); i++) {
 			const Rule *r = &rules[i];
-			if (r->command && !strcmp(progname, r->command) && r->tags) {
+			if (r->tags && rulematches(r, progname, progname, progname)) {
 				Arg tag = { .ui = r->tags };
 				view(&tag);
 				if (clientexists(r))
