@@ -136,6 +136,7 @@ typedef struct {
 	const char *class;
 	const char *instance;
 	const char *title;
+	const char *command;
 	unsigned int tags;
 	int isfloating;
 	int monitor;
@@ -153,6 +154,7 @@ static void buttonpress(XEvent *e);
 static void checkotherwm(void);
 static void cleanup(void);
 static void cleanupmon(Monitor *mon);
+static int clientexists(const Rule *r);
 static void clientmessage(XEvent *e);
 static void configure(Client *c);
 static void configurenotify(XEvent *e);
@@ -317,11 +319,10 @@ applyrules(Client *c)
 	if (ch.res_name)
 		XFree(ch.res_name);
 
-	if (c->tags) {
-		Arg tag = { .ui = c->tags };
-		view(&tag);
-	} else if (!c->isfloating) {
-		/* switch to an empty tag */
+	/* switch to an empty tag, unless c already has a tag rule, in which case
+	 * we're already on that tag and mustn't switch
+	 */
+	if (!c->tags && !c->isfloating) {
 		unsigned int occ = 0;
 		unsigned int tagset = c->mon->tagset[c->mon->seltags];
 		Arg ctag, tag;
@@ -548,6 +549,24 @@ cleanupmon(Monitor *mon)
 	XUnmapWindow(dpy, mon->barwin);
 	XDestroyWindow(dpy, mon->barwin);
 	free(mon);
+}
+
+int
+clientexists(const Rule *r)
+{
+	const char *class, *instance;
+	XClassHint ch = { NULL, NULL };
+	for (Client *c = selmon->clients; c; c = c->next) {
+		XGetClassHint(dpy, c->win, &ch);
+		class    = ch.res_class ? ch.res_class : broken;
+		instance = ch.res_name  ? ch.res_name  : broken;
+		if ((!r->title || strstr(c->name, r->title))
+			&& (!r->class || strstr(class, r->class))
+			&& (!r->instance || strstr(instance, r->instance)))
+			return 1;
+	}
+
+	return 0;
 }
 
 void
@@ -1706,6 +1725,27 @@ void
 spawn(const Arg *arg)
 {
 	struct sigaction sa;
+	char **strarr = (char **)arg->v;
+
+	/* slightly hacky: if spawning a program via `SHCMD`, check if the name
+	 * matches any of the rules. If it does, check if the tag is specified.  If
+	 * it is, switch to that tag. This can't happen more cleanly anywhere else,
+	 * since this has to happen even if no window is spawned, and `spawn`
+	 * itself doesn't have information about the spawned window
+	 */
+	if (!strcmp(strarr[0], "/bin/sh")) {
+		char *progname = strarr[2];
+
+		for (int i = 0; i < LENGTH(rules); i++) {
+			const Rule *r = &rules[i];
+			if (r->command && !strcmp(progname, r->command) && r->tags) {
+				Arg tag = { .ui = r->tags };
+				view(&tag);
+				if (clientexists(r))
+					return;
+			}
+		}
+	}
 
 	if (arg->v == dmenucmd)
 		dmenumon[0] = '0' + selmon->num;
@@ -1719,8 +1759,8 @@ spawn(const Arg *arg)
 		sa.sa_handler = SIG_DFL;
 		sigaction(SIGCHLD, &sa, NULL);
 
-		execvp(((char **)arg->v)[0], (char **)arg->v);
-		die("dwm: execvp '%s' failed:", ((char **)arg->v)[0]);
+		execvp(strarr[0], strarr);
+		die("dwm: execvp '%s' failed:", strarr[0]);
 	}
 }
 
