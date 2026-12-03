@@ -315,28 +315,6 @@ applyrules(Client *c)
 		XFree(ch.res_class);
 	if (ch.res_name)
 		XFree(ch.res_name);
-
-	/* switch to an empty tag, unless c already has a tag rule, in which case
-	 * we're already on that tag and mustn't switch
-	 */
-	if (!c->tags && !c->isfloating) {
-		unsigned int occ = 0;
-		unsigned int tagset = c->mon->tagset[c->mon->seltags];
-		Arg ctag, tag;
-		for(Client *ec = c->mon->clients; ec; ec = ec->next)
-			occ |= ec->tags == TAGMASK || ec->isfloating ? 0 : ec->tags;
-		ctag.ui = tagset & -tagset; /* get earliest tag in tagset */
-		tag = ctag;
-		while (tag.ui & occ) {
-			unsigned int newtag = ((tag.ui << 1) & TAGMASK) | (tag.ui >> (LENGTH(tags) - 1));
-			occ ^= tag.ui;
-			tag.ui = newtag;
-		}
-		if (tag.ui != ctag.ui)
-			view(&tag);
-	}
-
-	c->tags = c->tags & TAGMASK ? c->tags & TAGMASK : c->mon->tagset[c->mon->seltags];
 }
 
 int
@@ -1091,6 +1069,9 @@ manage(Window w, XWindowAttributes *wa)
 	Client *c, *t = NULL;
 	Window trans = None;
 	XWindowChanges wc;
+	unsigned int ts = selmon->tagset[selmon->seltags];
+	/* get earliest tag in tagset */
+	Arg ct = { .ui = ts & -ts }, nt;
 
 	c = ecalloc(1, sizeof(Client));
 	c->win = w;
@@ -1130,6 +1111,20 @@ manage(Window w, XWindowAttributes *wa)
 		c->isfloating = c->oldstate = trans != None || c->isfixed;
 	if (c->isfloating)
 		XRaiseWindow(dpy, c->win);
+	if (!c->tags) {
+		nt = ct;
+		if (!c->isfloating) {
+			/* switch to the next empty tag */
+			unsigned int occ = 0;
+			for (Client *ec = c->mon->clients; ec; ec = ec->next)
+				occ |= ec->tags == TAGMASK || ec->isfloating ? 0 : ec->tags;
+			for (; nt.ui & occ; nt.ui = ((nt.ui << 1) & TAGMASK) | (nt.ui >>
+					(LENGTH(tags) - 1)))
+				occ ^= nt.ui;
+			view(&nt);
+		}
+		c->tags = nt.ui;
+	}
 	attach(c);
 	attachstack(c);
 	XChangeProperty(dpy, root, netatom[NetClientList], XA_WINDOW, 32, PropModeAppend,
